@@ -45,8 +45,8 @@ module "app" {
   app_domain      = "consolidator.${var.root_domain}"
   webhook_domain  = "webhooks.${var.root_domain}"
 
-  db_instance_class    = "db.t4g.large"
-  db_multi_az          = true
+  db_instance_class    = "db.t4g.micro"
+  db_multi_az          = false
   db_allocated_storage = 50
 
   api_cpu              = 1024

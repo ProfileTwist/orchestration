@@ -45,7 +45,7 @@ module "app" {
   app_domain      = "qa-consolidator.${var.root_domain}"
   webhook_domain  = "qa-webhooks.${var.root_domain}"
 
-  db_instance_class = "db.t4g.small"
+  db_instance_class = "db.t4g.micro"
   db_multi_az       = false
 
   api_desired_count    = 1
