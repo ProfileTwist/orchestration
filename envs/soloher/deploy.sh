@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build cloud/soloher, push it to ECR and restart it on the box.
+# Build cloud/soloher, push it to ECR and roll the ECS service.
 #   ./deploy.sh              # selling version (subscribe / gift buttons)
 #   SALES_MODE=waitlist ./deploy.sh
 set -euo pipefail
@@ -7,7 +7,8 @@ cd "$(dirname "$0")"
 
 REGION=us-east-1
 ECR_URL=$(terraform output -raw ecr_url)
-INSTANCE_ID=$(terraform output -raw instance_id)
+CLUSTER=$(terraform output -raw ecs_cluster)
+SERVICE=$(terraform output -raw ecs_service)
 SITE_URL="$(terraform output -raw url)/"
 APP_DIR=../../../../cloud/soloher
 
@@ -22,10 +23,6 @@ docker build --platform linux/arm64 \
 docker push "$ECR_URL:$TAG"
 docker push "$ECR_URL:latest"
 
-CMD_ID=$(aws ssm send-command --region $REGION --instance-ids "$INSTANCE_ID" \
-  --document-name AWS-RunShellScript --parameters 'commands=["/opt/soloher/deploy.sh"]' \
-  --query Command.CommandId --output text)
-aws ssm wait command-executed --region $REGION --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" || true
-aws ssm get-command-invocation --region $REGION --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" \
-  --query '[Status,StandardErrorContent]' --output text
+aws ecs update-service --region $REGION --cluster "$CLUSTER" --service "$SERVICE" --force-new-deployment --query service.status --output text
+aws ecs wait services-stable --region $REGION --cluster "$CLUSTER" --services "$SERVICE"
 echo "Deployed $TAG -> $SITE_URL"
