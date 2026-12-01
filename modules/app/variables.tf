@@ -41,6 +41,62 @@ variable "webhook_domain" {
   type        = string
 }
 
+# --- Outbound email (see mail.tf). Empty mail_domain = mail goes to the log. ---
+variable "mail_domain" {
+  type    = string
+  default = ""
+}
+variable "mail_zone_id" {
+  type    = string
+  default = ""
+}
+variable "mail_from_address" {
+  type    = string
+  default = ""
+}
+variable "app_name" {
+  description = "Laravel APP_NAME (shown in emails)."
+  type        = string
+  default     = "Shopify Consolidator"
+}
+
+variable "shopify_scopes" {
+  description = "Comma-separated Shopify OAuth scopes the API requests when a store connects."
+  type        = string
+  default     = "read_orders,read_all_orders,read_shopify_payments_payouts,read_products,write_products,write_draft_orders"
+}
+
+# --- Optional public Shopify connector domain (see connector.tf) ---
+variable "connector_domain" {
+  description = "Host serving the Shopify OAuth endpoints + app URL (e.g. connect.example.com). Empty = disabled."
+  type        = string
+  default     = ""
+}
+
+variable "connector_webhook_domain" {
+  description = "Host receiving Shopify webhooks when connector_domain is set (e.g. webhooks.example.com)."
+  type        = string
+  default     = ""
+}
+
+variable "connector_app_domain" {
+  description = "Optional dashboard host on the connector domain (e.g. app.example.com). Becomes the app/frontend URL."
+  type        = string
+  default     = ""
+}
+
+variable "connector_zone_id" {
+  description = "Route 53 hosted zone ID for the connector domain."
+  type        = string
+  default     = ""
+}
+
+variable "connector_app_name" {
+  description = "Public app name shown on the connector landing page."
+  type        = string
+  default     = "Shopify Connector"
+}
+
 # --- Database ---
 variable "db_instance_class" {
   type    = string
@@ -111,4 +167,24 @@ variable "shopify_client_secret" {
 variable "tags" {
   type    = map(string)
   default = {}
+}
+
+variable "shopify_unassigned_partner_id" {
+  description = "Partner that stores installed straight from Shopify are attached to (the demo partner during App Store review); 0 = none"
+  type        = number
+  default     = 0
+}
+variable "mailgun_dkim_key" {
+  description = "Mailgun DKIM TXT value for mail_domain (enables Mailgun MX/DKIM/SPF when set)"
+  type        = string
+  default     = ""
+}
+variable "mailgun_dkim_selector" {
+  type    = string
+  default = "mailo"
+}
+variable "shopify_app_name" {
+  description = "Display name of the main Shopify app (the one whose credentials are SHOPIFY_APP_CLIENT_*)"
+  type        = string
+  default     = "Liquor Ecommerce Connector"
 }

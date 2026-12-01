@@ -33,6 +33,7 @@ resource "aws_iam_role_policy" "execution_secrets" {
         aws_secretsmanager_secret.db_password.arn,
         aws_secretsmanager_secret.shopify_client_id.arn,
         aws_secretsmanager_secret.shopify_client_secret.arn,
+        aws_secretsmanager_secret.shopify_extra_apps.arn,
       ]
     }]
   })

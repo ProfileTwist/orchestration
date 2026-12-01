@@ -15,7 +15,8 @@ resource "aws_cloudwatch_log_group" "this" {
 
 locals {
   account_id = data.aws_caller_identity.current.account_id
-  app_url    = "https://${var.app_domain}"
+  # Public dashboard URL: the connector dashboard host when set, else app_domain.
+  app_url = var.connector_app_domain != "" ? "https://${var.connector_app_domain}" : "https://${var.app_domain}"
 
   api_image     = "${aws_ecr_repository.api.repository_url}:${var.api_image_tag}"
   web_image     = "${aws_ecr_repository.web.repository_url}:${var.api_image_tag}"
@@ -26,6 +27,10 @@ locals {
     { name = "APP_ENV", value = var.environment == "prod" ? "production" : "staging" },
     { name = "APP_DEBUG", value = "false" },
     { name = "APP_URL", value = local.app_url },
+    { name = "APP_NAME", value = var.app_name },
+    { name = "MAIL_MAILER", value = var.mail_domain != "" ? "ses" : "log" },
+    { name = "MAIL_FROM_ADDRESS", value = var.mail_from_address != "" ? var.mail_from_address : "no-reply@example.com" },
+    { name = "MAIL_FROM_NAME", value = var.app_name },
     { name = "LOG_CHANNEL", value = "stderr" },
     { name = "DB_CONNECTION", value = "mysql" },
     { name = "DB_HOST", value = aws_db_instance.this.address },
@@ -39,10 +44,13 @@ locals {
     { name = "SQS_PREFIX", value = "https://sqs.${var.region}.amazonaws.com/${local.account_id}" },
     { name = "SQS_QUEUE", value = aws_sqs_queue.jobs.name },
     { name = "SHOPIFY_DRIVER", value = "http" },
-    { name = "SHOPIFY_SCOPES", value = "read_orders,read_all_orders,read_shopify_payments_payouts,read_products,write_products,write_draft_orders" },
-    { name = "SHOPIFY_REDIRECT_URI", value = "${local.app_url}/api/shopify/callback" },
+    { name = "SHOPIFY_SCOPES", value = var.shopify_scopes },
+    { name = "SHOPIFY_REDIRECT_URI", value = var.connector_domain != "" ? "https://${var.connector_domain}/api/shopify/callback" : "${local.app_url}/api/shopify/callback" },
     { name = "SHOPIFY_FRONTEND_URL", value = local.app_url },
-    { name = "SHOPIFY_WEBHOOK_URL", value = "https://${var.webhook_domain}" },
+    { name = "SHOPIFY_WEBHOOK_URL", value = var.connector_domain != "" ? "https://${var.connector_webhook_domain}" : "https://${var.webhook_domain}" },
+    { name = "SHOPIFY_WEBHOOK_QUEUE_URL", value = aws_sqs_queue.webhooks.url },
+    { name = "SHOPIFY_UNASSIGNED_PARTNER_ID", value = tostring(var.shopify_unassigned_partner_id) },
+    { name = "SHOPIFY_APP_NAME", value = var.shopify_app_name },
   ]
 
   laravel_secrets = [
@@ -50,6 +58,7 @@ locals {
     { name = "DB_PASSWORD", valueFrom = aws_secretsmanager_secret.db_password.arn },
     { name = "SHOPIFY_APP_CLIENT_ID", valueFrom = aws_secretsmanager_secret.shopify_client_id.arn },
     { name = "SHOPIFY_APP_CLIENT_SECRET", valueFrom = aws_secretsmanager_secret.shopify_client_secret.arn },
+    { name = "SHOPIFY_EXTRA_APPS", valueFrom = aws_secretsmanager_secret.shopify_extra_apps.arn },
   ]
 
   webhook_env = [
@@ -63,6 +72,7 @@ locals {
   webhook_secrets = [
     { name = "APP_KEY", valueFrom = aws_secretsmanager_secret.app_key.arn },
     { name = "SHOPIFY_WEBHOOK_SECRET", valueFrom = aws_secretsmanager_secret.shopify_client_secret.arn },
+    { name = "SHOPIFY_EXTRA_APPS", valueFrom = aws_secretsmanager_secret.shopify_extra_apps.arn },
   ]
 
   log_opts = {

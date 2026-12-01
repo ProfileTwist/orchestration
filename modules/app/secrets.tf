@@ -47,3 +47,16 @@ resource "aws_secretsmanager_secret_version" "shopify_client_secret" {
   secret_string = var.shopify_client_secret != "" ? var.shopify_client_secret : "REPLACE_ME"
   lifecycle { ignore_changes = [secret_string] }
 }
+
+# Extra Shopify apps on this backend (e.g. the retailer-branded "MRD Connector" custom
+# app), as JSON {"<key>":{"client_id":"…","client_secret":"…","name":"…"}}. Starts as
+# "{}"; set the real value in Secrets Manager, then redeploy api, queue, scheduler, webhook.
+resource "aws_secretsmanager_secret" "shopify_extra_apps" {
+  name = "${local.name}/SHOPIFY_EXTRA_APPS"
+  tags = local.tags
+}
+resource "aws_secretsmanager_secret_version" "shopify_extra_apps" {
+  secret_id     = aws_secretsmanager_secret.shopify_extra_apps.id
+  secret_string = "{}"
+  lifecycle { ignore_changes = [secret_string] }
+}
