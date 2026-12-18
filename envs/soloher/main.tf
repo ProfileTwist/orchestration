@@ -242,14 +242,14 @@ resource "aws_lb_listener_rule" "web" {
   priority     = var.listener_rule_priority
 
   condition {
-    host_header { values = [local.fqdn] }
+    host_header { values = local.serve_hosts }
   }
   action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.web.arn
   }
 
-  depends_on = [aws_lb_listener_certificate.web]
+  depends_on = [aws_lb_listener_certificate.web, aws_lb_listener_certificate.custom]
 }
 
 resource "aws_route53_record" "web" {
@@ -267,6 +267,7 @@ resource "aws_route53_record" "web" {
 }
 
 output "url" { value = "https://${local.fqdn}" }
+output "hosts" { value = local.serve_hosts }
 output "ecr_url" { value = aws_ecr_repository.app.repository_url }
 output "ecs_cluster" { value = aws_ecs_cluster.this.name }
 output "ecs_service" { value = aws_ecs_service.app.name }
