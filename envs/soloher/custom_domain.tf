@@ -28,7 +28,7 @@ variable "custom_domains" {
 variable "custom_domains_validated" {
   description = "Set to true after the ACM validation CNAMEs are in place and the cert is Issued"
   type        = bool
-  default     = false
+  default     = true # www.soloherbox.com validation CNAME added at GoDaddy 2026-12-18
 }
 
 locals {
