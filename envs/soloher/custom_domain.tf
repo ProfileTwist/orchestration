@@ -15,7 +15,8 @@
 variable "custom_domains" {
   description = "Extra hostnames to serve, first one is the cert's main name, e.g. [\"soloherbox.com\", \"www.soloherbox.com\"]"
   type        = list(string)
-  default     = []
+  # DNS for soloherbox.com is at GoDaddy; the bare domain already forwards to www there.
+  default = ["www.soloherbox.com"]
 
   validation {
     # The listener rule's host_header holds at most 5 values, one is soloher.liquorpilot.com
