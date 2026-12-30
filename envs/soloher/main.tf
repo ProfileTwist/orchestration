@@ -1,4 +1,4 @@
-# SoloHer storefront (cloud/soloher, Next.js container) on ECS Fargate, behind LiquorPilot's existing
+# SoloHer storefront (SoloHer's own repo keephopealive/soloher, nginx container; see upstream/) on ECS Fargate, behind LiquorPilot's existing
 # "gatekeeper" ALB like the other stores:
 #   soloher.liquorpilot.com -> gatekeeper (HTTPS, ACM cert) --host rule--> Fargate task :3000
 # Gatekeeper itself is not managed here: this stack only adds a cert, a host rule and a target group to it.

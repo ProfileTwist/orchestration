@@ -1,0 +1,61 @@
+# SoloHer static site behind the gatekeeper ALB (which terminates HTTPS). Mirrors what Cloudflare Pages
+# does for their repo: client/public/_redirects, client/public/_headers, single-page fallback, and the
+# Pages Functions, which keep running on soloher.pages.dev (D1 waitlist/contact/audio switch, Resend
+# emails, unsubscribe secret, admin password) and are proxied there. soloher.pages.dev must stay online.
+
+resolver ${NGINX_LOCAL_RESOLVERS} valid=300s ipv6=off;
+
+server {
+    listen 3000;
+    server_name _;
+    root /usr/share/nginx/html;
+    absolute_redirect off;
+    server_tokens off;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml text/plain application/xml;
+
+    # _redirects: social bio short links (tracking links land back on the homepage with utm_* tags)
+    location ~ ^/ig/?$ { return 302 https://unblockedmarketing.com/go/soloher/ig; }
+    location ~ ^/tt/?$ { return 302 https://unblockedmarketing.com/go/soloher/tt; }
+    # _redirects: older story card addresses -> the story pages
+    location ~ ^/box001a01/?$ { return 302 /listen/hidden-heat; }
+    location ~ ^/box002a01/?$ { return 302 /listen/silky-storm; }
+    location ~ ^/box003a01/?$ { return 302 /listen/midnight-surrender; }
+
+    # Pages Functions + recordings on soloher.pages.dev (a proxy, not a redirect: POSTs, the admin
+    # cookie and audio Range requests keep working and the address stays on www)
+    location /api/ {
+        include /etc/nginx/conf.d/pages-proxy.inc;
+    }
+    location /audio/ {
+        include /etc/nginx/conf.d/pages-proxy.inc;
+        proxy_hide_header X-Robots-Tag;
+        add_header X-Robots-Tag "noindex, nofollow" always;
+    }
+
+    # _headers: keep the QR-code story pages and the admin page out of search
+    location /listen/ {
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        add_header Cache-Control "no-cache";
+        # rewrite...break (not try_files) serves the app from this block, so the headers above apply
+        rewrite ^ /index.html break;
+    }
+    location = /admin {
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        add_header Cache-Control "no-cache";
+        rewrite ^ /index.html break;
+    }
+
+    # Hashed build files never change
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    # Everything else: the file if it exists, otherwise the app (client-side pages)
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri /index.html;
+    }
+}

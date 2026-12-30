@@ -1,25 +1,43 @@
 #!/bin/bash
-# Build cloud/soloher, push it to ECR and roll the ECS service.
-#   ./deploy.sh              # selling version (subscribe / gift buttons)
-#   SALES_MODE=waitlist ./deploy.sh
+# Build SoloHer's own site from their repo (github.com/keephopealive/soloher, client/), push it to ECR
+# and roll the ECS service. Container setup (nginx, proxy to soloher.pages.dev) is in ./upstream.
+#   ./deploy.sh                    # their master branch
+#   REF=some-branch ./deploy.sh    # a branch, tag or commit of their repo
+#   BUILD_ONLY=1 ./deploy.sh       # build the image locally (soloher-upstream:local), no push/deploy
+# (Before 2026-12-30 this deployed LiquorPilot's Next.js port in cloud/soloher; see git history.)
 set -euo pipefail
 cd "$(dirname "$0")"
 
 REGION=us-east-1
+REPO=https://github.com/keephopealive/soloher.git
+REF=${REF:-master}
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+git clone -q "$REPO" "$WORK/src"
+git -C "$WORK/src" checkout -q "$REF"
+COMMIT=$(git -C "$WORK/src" rev-parse --short HEAD)
+echo "Building keephopealive/soloher $REF ($COMMIT)"
+
+CTX="$WORK/src/client"
+mkdir "$CTX/_lp"
+cp upstream/nginx.conf.template upstream/pages-proxy.inc "$CTX/_lp/"
+cp upstream/dockerignore "$CTX/.dockerignore"
+
+if [ -n "${BUILD_ONLY:-}" ]; then
+  docker build --platform linux/arm64 -f upstream/Dockerfile -t soloher-upstream:local "$CTX"
+  exit 0
+fi
+
 ECR_URL=$(terraform output -raw ecr_url)
 CLUSTER=$(terraform output -raw ecs_cluster)
 SERVICE=$(terraform output -raw ecs_service)
 SITE_URL="$(terraform output -raw url)/"
-APP_DIR=../../../../cloud/soloher
 
 aws ecr get-login-password --region $REGION | docker login --username AWS --password-stdin "${ECR_URL%%/*}"
 
-TAG=$(date +%Y%m%d%H%M%S)
-docker build --platform linux/arm64 \
-  --build-arg NEXT_PUBLIC_SALES_MODE="${SALES_MODE:-sell}" \
-  --build-arg NEXT_PUBLIC_SITE_URL="$SITE_URL" \
-  --build-arg NEXT_PUBLIC_GA_ID="${GA_ID:-}" \
-  -t "$ECR_URL:$TAG" -t "$ECR_URL:latest" "$APP_DIR"
+TAG=$(date +%Y%m%d%H%M%S)-$COMMIT
+docker build --platform linux/arm64 -f upstream/Dockerfile -t "$ECR_URL:$TAG" -t "$ECR_URL:latest" "$CTX"
 docker push "$ECR_URL:$TAG"
 docker push "$ECR_URL:latest"
 
